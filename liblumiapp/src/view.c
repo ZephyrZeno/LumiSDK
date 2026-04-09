@@ -23,6 +23,24 @@ struct lumi_view {
     uint32_t foreground;
     float font_size;
     float border_radius;
+    float opacity;
+    float blur_radius;
+    float saturation;
+    float corner_smoothness;
+    float glass_highlight_opacity;
+    uint32_t glass_highlight_color;
+    float glass_refraction_offset;
+    float glass_backdrop_zoom;
+    float glass_chromatic_shift;
+    float glass_noise_opacity;
+    float border_width;
+    uint32_t border_color;
+    float shadow_blur;
+    uint32_t shadow_color;
+    int motion_duration_ms;
+    float spring_stiffness;
+    float spring_damping;
+    float spring_mass;
 
     /* Tree */
     lumi_view_t *children[MAX_CHILDREN];
@@ -46,7 +64,22 @@ static lumi_view_t *view_alloc(lumi_view_type_t type) {
     v->font_size = 14.0f;
     v->foreground = 0x000000FF;
     v->background = 0x00000000;
+    v->opacity = 1.0f;
+    v->saturation = 1.0f;
+    v->corner_smoothness = 1.0f;
+    v->glass_backdrop_zoom = 1.0f;
+    v->spring_mass = 1.0f;
     return v;
+}
+
+static float clamp_zero(float value) {
+    return value < 0.0f ? 0.0f : value;
+}
+
+static float clamp_unit(float value) {
+    if (value < 0.0f) return 0.0f;
+    if (value > 1.0f) return 1.0f;
+    return value;
 }
 
 /* ── Constructors ──────────────────────────────────────────────── */
@@ -87,7 +120,16 @@ lumi_view_t *lumi_text_field(const char *placeholder) {
 
 void lumi_view_add_child(lumi_view_t *parent, lumi_view_t *child) {
     if (!parent || !child) return;
+    if (parent == child) return;
     if (parent->child_count >= MAX_CHILDREN) return;
+    for (int i = 0; i < parent->child_count; i++) {
+        if (parent->children[i] == child) {
+            return;
+        }
+    }
+    if (child->parent) {
+        lumi_view_remove_child(child->parent, child);
+    }
     parent->children[parent->child_count++] = child;
     child->parent = parent;
 }
@@ -161,6 +203,99 @@ void lumi_view_set_background(lumi_view_t *view, uint32_t rgba)  { if (view) vie
 void lumi_view_set_foreground(lumi_view_t *view, uint32_t rgba)  { if (view) view->foreground = rgba; }
 void lumi_view_set_font_size(lumi_view_t *view, float size)      { if (view) view->font_size = size; }
 void lumi_view_set_border_radius(lumi_view_t *view, float r)     { if (view) view->border_radius = r; }
+void lumi_view_set_opacity(lumi_view_t *view, float opacity) {
+    if (!view) return;
+    view->opacity = clamp_unit(opacity);
+}
+float lumi_view_get_opacity(lumi_view_t *view) {
+    return view ? view->opacity : 1.0f;
+}
+void lumi_view_set_blur_radius(lumi_view_t *view, float radius) {
+    if (view) view->blur_radius = clamp_zero(radius);
+}
+float lumi_view_get_blur_radius(lumi_view_t *view) {
+    return view ? view->blur_radius : 0.0f;
+}
+void lumi_view_set_saturation(lumi_view_t *view, float saturation) {
+    if (view) view->saturation = clamp_zero(saturation);
+}
+float lumi_view_get_saturation(lumi_view_t *view) {
+    return view ? view->saturation : 1.0f;
+}
+void lumi_view_set_corner_smoothness(lumi_view_t *view, float smoothness) {
+    if (view) view->corner_smoothness = clamp_unit(smoothness);
+}
+float lumi_view_get_corner_smoothness(lumi_view_t *view) {
+    return view ? view->corner_smoothness : 1.0f;
+}
+void lumi_view_set_glass_highlight(lumi_view_t *view, float opacity, uint32_t rgba) {
+    if (!view) return;
+    view->glass_highlight_opacity = clamp_unit(opacity);
+    view->glass_highlight_color = rgba;
+}
+float lumi_view_get_glass_highlight_opacity(lumi_view_t *view) {
+    return view ? view->glass_highlight_opacity : 0.0f;
+}
+uint32_t lumi_view_get_glass_highlight_color(lumi_view_t *view) {
+    return view ? view->glass_highlight_color : 0;
+}
+void lumi_view_set_glass_refraction(lumi_view_t *view, float offset) {
+    if (view) view->glass_refraction_offset = clamp_zero(offset);
+}
+float lumi_view_get_glass_refraction(lumi_view_t *view) {
+    return view ? view->glass_refraction_offset : 0.0f;
+}
+void lumi_view_set_glass_backdrop_zoom(lumi_view_t *view, float zoom) {
+    if (view) view->glass_backdrop_zoom = zoom < 1.0f ? 1.0f : zoom;
+}
+float lumi_view_get_glass_backdrop_zoom(lumi_view_t *view) {
+    return view ? view->glass_backdrop_zoom : 1.0f;
+}
+void lumi_view_set_glass_chromatic_shift(lumi_view_t *view, float shift) {
+    if (view) view->glass_chromatic_shift = clamp_zero(shift);
+}
+float lumi_view_get_glass_chromatic_shift(lumi_view_t *view) {
+    return view ? view->glass_chromatic_shift : 0.0f;
+}
+void lumi_view_set_glass_noise(lumi_view_t *view, float opacity) {
+    if (view) view->glass_noise_opacity = clamp_unit(opacity);
+}
+float lumi_view_get_glass_noise(lumi_view_t *view) {
+    return view ? view->glass_noise_opacity : 0.0f;
+}
+void lumi_view_set_border(lumi_view_t *view, float width, uint32_t rgba) {
+    if (!view) return;
+    view->border_width = clamp_zero(width);
+    view->border_color = rgba;
+}
+float lumi_view_get_border_width(lumi_view_t *view) {
+    return view ? view->border_width : 0.0f;
+}
+uint32_t lumi_view_get_border_color(lumi_view_t *view) {
+    return view ? view->border_color : 0;
+}
+void lumi_view_set_shadow(lumi_view_t *view, float blur_radius, uint32_t rgba) {
+    if (!view) return;
+    view->shadow_blur = clamp_zero(blur_radius);
+    view->shadow_color = rgba;
+}
+float lumi_view_get_shadow_blur(lumi_view_t *view) {
+    return view ? view->shadow_blur : 0.0f;
+}
+uint32_t lumi_view_get_shadow_color(lumi_view_t *view) {
+    return view ? view->shadow_color : 0;
+}
+void lumi_view_set_motion(lumi_view_t *view, int duration_ms,
+                          float stiffness, float damping, float mass) {
+    if (!view) return;
+    view->motion_duration_ms = duration_ms < 0 ? 0 : duration_ms;
+    view->spring_stiffness = clamp_zero(stiffness);
+    view->spring_damping = clamp_zero(damping);
+    view->spring_mass = mass <= 0.0f ? 1.0f : mass;
+}
+int lumi_view_get_motion_duration(lumi_view_t *view) {
+    return view ? view->motion_duration_ms : 0;
+}
 
 /* ── Event handlers ────────────────────────────────────────────── */
 

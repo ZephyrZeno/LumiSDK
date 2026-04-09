@@ -155,6 +155,10 @@ public:
 
     int run() { return lumi_app_run(handle_); }
     void quit() { lumi_app_quit(handle_); }
+    void pause() { check(lumi_app_pause(handle_)); }
+    void resume() { check(lumi_app_resume(handle_)); }
+    bool is_running() const { return lumi_app_is_running(handle_); }
+    bool is_paused() const { return lumi_app_is_paused(handle_); }
     void set_content(View &root) { lumi_app_set_content(handle_, root.release()); }
 
     lumi_app_t *raw() { return handle_; }

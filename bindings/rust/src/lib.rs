@@ -23,6 +23,9 @@ pub const LUMI_LOG_INFO: lumi_log_level_t = 2;
 pub const LUMI_LOG_WARN: lumi_log_level_t = 3;
 pub const LUMI_LOG_ERROR: lumi_log_level_t = 4;
 
+pub enum lumi_app_t {}
+pub enum lumi_view_t {}
+
 #[repr(C)]
 pub struct lumi_manifest_t {
     pub app_id: *const c_char,
@@ -31,7 +34,7 @@ pub struct lumi_manifest_t {
     pub icon: *const c_char,
 }
 
-pub type lumi_on_lifecycle = Option<unsafe extern "C" fn(*mut c_void, *mut c_void)>;
+pub type lumi_on_lifecycle = Option<unsafe extern "C" fn(*mut lumi_app_t, *mut c_void)>;
 
 #[repr(C)]
 pub struct lumi_lifecycle_t {
@@ -43,9 +46,6 @@ pub struct lumi_lifecycle_t {
     pub on_destroy: lumi_on_lifecycle,
 }
 
-pub enum lumi_app_t {}
-pub enum lumi_view_t {}
-
 extern "C" {
     pub fn lumi_result_str(code: lumi_result_t) -> *const c_char;
     pub fn lumi_log(level: lumi_log_level_t, tag: *const c_char, fmt: *const c_char, ...);
@@ -55,6 +55,10 @@ extern "C" {
     pub fn lumi_app_destroy(app: *mut lumi_app_t);
     pub fn lumi_app_run(app: *mut lumi_app_t) -> c_int;
     pub fn lumi_app_quit(app: *mut lumi_app_t);
+    pub fn lumi_app_pause(app: *mut lumi_app_t) -> lumi_result_t;
+    pub fn lumi_app_resume(app: *mut lumi_app_t) -> lumi_result_t;
+    pub fn lumi_app_is_running(app: *const lumi_app_t) -> bool;
+    pub fn lumi_app_is_paused(app: *const lumi_app_t) -> bool;
 
     pub fn lumi_column() -> *mut lumi_view_t;
     pub fn lumi_row() -> *mut lumi_view_t;
@@ -156,6 +160,22 @@ pub fn notify(title: &str, body: &str) -> Result<(), LumiError> {
     let t = CString::new(title).map_err(|_| LumiError::InvalidArgument)?;
     let b = CString::new(body).map_err(|_| LumiError::InvalidArgument)?;
     check(unsafe { lumi_notify_simple(t.as_ptr(), b.as_ptr()) })
+}
+
+pub unsafe fn app_pause(app: *mut lumi_app_t) -> Result<(), LumiError> {
+    check(lumi_app_pause(app))
+}
+
+pub unsafe fn app_resume(app: *mut lumi_app_t) -> Result<(), LumiError> {
+    check(lumi_app_resume(app))
+}
+
+pub unsafe fn app_is_running(app: *const lumi_app_t) -> bool {
+    lumi_app_is_running(app)
+}
+
+pub unsafe fn app_is_paused(app: *const lumi_app_t) -> bool {
+    lumi_app_is_paused(app)
 }
 
 #[cfg(test)]

@@ -1,191 +1,253 @@
 # LumiSDK
 
-**LumiOS 统一应用开发框架**
+**LumiOS 统一应用开发框架，提供 C 核心库、多语言绑定与高层 UI 工具包**
 
 [English](README_EN.md) | 中文
 
-提供 C 核心 API (`liblumiapp`) 和多语言绑定，用于构建 LumiOS 原生应用。
+## 概览
+
+LumiSDK 面向 LumiOS 原生应用开发，核心由以下部分组成：
+
+- `liblumiapp`：C 层应用生命周期、视图树、存储、通知、Intent、文件与计时器 API
+- `bindings/`：C++ 与 Rust 绑定，供更高层语言直接复用
+- `toolkit/`：液态玻璃风格 UI 组件与动效预设
+
+本次测试快照补齐了几类关键能力：
+
+- Manifest 权限声明与查询 API
+- 应用 `pause` / `resume` 生命周期控制与运行状态查询
+- 存储层升级为带文件头、临时文件和锁文件的持久化格式，并兼容旧格式迁移
+- `system.*` 保留命名空间写保护与专用保留写接口
+- 轻量级系统事件总线 `lumi_event_publish` / `lumi_event_subscribe`
+- 液态玻璃样式、边框、阴影、折射、噪声、运动参数等高级视图属性
+- 一批新的 toolkit 组件：Hero、状态条、导航 Dock、设置行、统计卡片、切换卡片
+- C++ / Rust 绑定同步支持新的生命周期与权限接口
+- 根目录新增工作区 `Makefile`，可以直接在仓库根执行 `make` / `make test`
 
 ## 项目结构
 
-```
+```text
 LumiSDK/
-├── liblumiapp/             C 核心库
-│   ├── include/lumiapp.h   公共头文件
-│   ├── src/                实现 (app/view/storage/notify/intent/file/timer/log)
-│   ├── build/              构建输出
+├── Makefile                 工作区入口，转发到 liblumiapp
+├── liblumiapp/              C 核心库
+│   ├── include/lumiapp.h    公共头文件
+│   ├── src/
+│   │   ├── app.c            应用生命周期与 Manifest
+│   │   ├── view.c           基础视图树与样式属性
+│   │   ├── storage.c        持久化存储
+│   │   ├── service.c        事件总线
+│   │   ├── notify.c         通知
+│   │   ├── intent.c         Intent / IPC
+│   │   ├── file.c           文件工具
+│   │   ├── timer.c          计时器
+│   │   └── log.c            日志
 │   └── Makefile
-├── bindings/               语言绑定
-│   ├── cpp/lumiapp.hpp     C++ RAII wrapper (namespace lumi::)
-│   ├── rust/               Rust FFI crate (lumiapp)
-│   └── java/               JNI bridge (com.lumios.sdk)
-├── toolkit/                高级 UI 组件库 (lumi-toolkit)
+├── bindings/
+│   ├── cpp/lumiapp.hpp      C++ RAII 包装
+│   └── rust/src/lib.rs      Rust FFI crate
+├── toolkit/
 │   ├── include/lumi_toolkit.h
 │   └── src/toolkit.c
-├── examples/               各语言示例
-│   ├── hello_c/            C 示例应用
-│   └── hello_cpp/          C++ 示例应用
-├── tests/test_sdk.c        单元测试 (14 tests)
-└── pkg-config/lumiapp.pc   pkg-config 配置
+├── tests/
+│   └── test_sdk.c           单元测试（21 tests）
+└── pkg-config/lumiapp.pc
 ```
 
-## 支持的语言
+## 重点能力
 
-| 语言 | 绑定方式 | 包/库名 |
-|------|---------|---------|
-| C | 直接调用 | `liblumiapp` |
-| C++ | namespace `lumi::` | `liblumiapp` + `lumiapp.hpp` |
-| Rust | FFI crate | `lumiapp` |
-| Java/Kotlin | JNI | `com.lumios.sdk` |
-| LumiScript | 编译器内置 | (自动链接) |
+### 1. 生命周期与权限
+
+`lumi_manifest_t` 现在支持权限声明：
+
+```c
+const char *permissions[] = {
+    LUMI_PERMISSION_SYSTEM_SESSION_WRITE,
+    LUMI_PERMISSION_SYSTEM_DISPLAY_WRITE,
+};
+```
+
+可用辅助接口：
+
+- `lumi_app_pause`
+- `lumi_app_resume`
+- `lumi_app_is_running`
+- `lumi_app_is_paused`
+- `lumi_app_has_permission`
+- `lumi_manifest_has_permission`
+- `lumi_manifest_get_permission_count`
+
+### 2. 存储与系统服务桥接
+
+存储层现在具备：
+
+- 带 `#LUMI_STORAGE_V1` 头部的新文件格式
+- 写入时使用临时文件和锁文件，减少损坏风险
+- 自动兼容旧版十六进制编码存储文件
+- `system.*` 保留键空间保护
+
+新增接口：
+
+- `lumi_storage_set_reserved`
+- `lumi_storage_remove_reserved`
+- `lumi_storage_clear_all`
+
+事件总线接口：
+
+- `lumi_event_publish`
+- `lumi_event_subscribe`
+- 默认系统频道：`LUMI_EVENT_CHANNEL_SYSTEM`
+
+### 3. 液态玻璃 UI
+
+基础视图 API 现在支持：
+
+- 透明度、模糊、饱和度
+- 圆角平滑度
+- 玻璃高光、折射、背景缩放、色差偏移、噪声
+- 边框、阴影
+- 运动参数
+
+toolkit 中新增 / 强化的高层组件：
+
+- `lumi_tk_hero_banner`
+- `lumi_tk_stat_card`
+- `lumi_tk_toggle_tile`
+- `lumi_tk_setting_row`
+- `lumi_tk_status_pill`
+- `lumi_tk_status_strip`
+- `lumi_tk_navigation_dock`
+- `lumi_tk_bottom_nav`
+- `lumi_tk_tab_bar`
+
+并支持：
+
+- `lumi_glass_variant_t`
+- `lumi_motion_preset_t`
+- `lumi_glass_personalization_t`
+
+## 支持语言
+
+| 语言 | 方式 | 说明 |
+|------|------|------|
+| C | 直接调用 `liblumiapp` | 最底层、最完整 |
+| C++ | `bindings/cpp/lumiapp.hpp` | RAII 风格包装 |
+| Rust | `bindings/rust/src/lib.rs` | FFI crate |
+| LumiScript | 编译器 / 运行时桥接 | 通过 SDK 命名空间与运行时交互 |
 
 ## 环境要求
 
 | 依赖 | 最低版本 | 说明 |
 |------|---------|------|
-| GCC / Clang | GCC 11+ / Clang 14+ | C11 标准编译器 |
+| GCC / Clang | GCC 11+ / Clang 14+ | C11 编译器 |
 | GNU Make | 4.0+ | 构建工具 |
-| ar | — | 静态库归档工具 (随 GCC / binutils 安装) |
+| ar | - | 静态库归档 |
 
-> **可选依赖（语言绑定）：**
-> - **C++**: G++ 11+ 或 Clang++ 14+
-> - **Rust**: rustc 1.70+, cargo（`cargo build` 自动链接 liblumiapp）
-> - **Java**: JDK 11+（编译 JNI 桥接库需要 `$JAVA_HOME/include`）
+可选：
 
-## 环境安装
-
-### Windows
-
-1. **下载 MinGW-w64 GCC 13.2.0**:
-   - [WinLibs GCC 13.2.0 (x86_64, UCRT)](https://github.com/brechtsanders/winlibs_mingw/releases/download/13.2.0posix-18.1.5-11.0.1-ucrt-r5/winlibs-x86_64-posix-seh-gcc-13.2.0-mingw-w64ucrt-11.0.1-r5.7z)
-   - 备选: [MinGW-Builds GCC 13.2.0](https://github.com/niXman/mingw-builds-binaries/releases/download/13.2.0-rt_v11-rev1/x86_64-13.2.0-release-posix-seh-ucrt-rt_v11-rev1.7z)
-
-2. **解压到** `C:\mingw64`（确保 `C:\mingw64\bin\gcc.exe` 存在）
-
-3. **添加 PATH**: 系统设置 → 环境变量 → Path 添加 `C:\mingw64\bin`
-
-4. **创建 make 别名**: 复制 `C:\mingw64\bin\mingw32-make.exe` → `C:\mingw64\bin\make.exe`
-
-5. **验证**:
-   ```powershell
-   gcc --version    # 应输出 gcc 13.2.0
-   make --version   # 应输出 GNU Make 4.x
-   ```
-
-### Ubuntu / Debian
-
-```bash
-sudo apt update
-sudo apt install -y build-essential    # gcc, g++, make, ar
-```
-
-验证:
-```bash
-gcc --version     # 应输出 gcc 11+
-make --version    # 应输出 GNU Make 4.x
-```
-
-### 可选: Rust 绑定环境
-
-```bash
-# Windows: 下载 https://rustup.rs 安装 rustup
-# Ubuntu:
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-```
-
-### 可选: Java 绑定环境
-
-```bash
-# Windows: 下载 https://adoptium.net/temurin/releases/ (JDK 17 LTS)
-# Ubuntu:
-sudo apt install -y openjdk-17-jdk
-```
+- `g++` / `clang++`：C++ 绑定
+- `rustc` + `cargo`：Rust 绑定
+- `JDK 11+`：Java / Kotlin 方向扩展
 
 ## 构建
 
-### 编译核心库 (liblumiapp)
+### 仓库根目录
+
+```bash
+make
+make test
+make install
+make clean
+```
+
+### 仅构建核心库
 
 ```bash
 cd liblumiapp
-make              # 生成 build/liblumiapp.so + build/liblumiapp.a
-make install      # 安装到 /usr/local/lib + /usr/local/include
+make
+make test
 ```
 
-**Windows (PowerShell)**:
+### Windows (PowerShell)
+
 ```powershell
-cd liblumiapp
-make              # 生成 build\liblumiapp.a
+make
+make test
 ```
 
-### 运行测试
+Windows 下 `Makefile` 会自动处理 `.exe` 测试入口，根目录和 `liblumiapp/` 目录都可以直接执行。
 
-```bash
-cd liblumiapp
-make test         # 编译并运行 14 个单元测试
-```
+## API 速览
 
-**Windows 手动编译测试 (从项目根目录执行)**:
-```powershell
-mkdir liblumiapp\build -Force
-cd liblumiapp
-gcc -Wall -O2 -std=c11 -Iinclude -c src\log.c src\app.c src\view.c src\storage.c src\notify.c src\intent.c src\file.c src\timer.c
-move *.o build\
-ar rcs build\liblumiapp.a build\*.o
-cd ..
-gcc -Wall -O2 -std=c11 -Iliblumiapp\include -o liblumiapp\build\test_sdk.exe tests\test_sdk.c -Lliblumiapp\build -llumiapp
-.\liblumiapp\build\test_sdk.exe
-```
-
-### 编译 Toolkit
-
-```bash
-gcc -Wall -O2 -std=c11 -Iliblumiapp/include -Itoolkit/include \
-    -c toolkit/src/toolkit.c -o toolkit/build/toolkit.o
-```
-
-### 编译示例
-
-```bash
-# C 示例
-gcc -Wall -O2 -std=c11 -Iliblumiapp/include -Itoolkit/include \
-    -o build/hello examples/hello_c/main.c toolkit/src/toolkit.c \
-    -Lliblumiapp/build -llumiapp
-
-# C++ 示例
-g++ -Wall -O2 -std=c++17 -Iliblumiapp/include -Ibindings/cpp \
-    -o build/hello_cpp examples/hello_cpp/main.cpp \
-    -Lliblumiapp/build -llumiapp
-```
-
-## 核心 API 概览
+### 应用与权限
 
 ```c
 #include <lumiapp.h>
 
-// 应用生命周期
-lumi_app_t *lumi_app_create(manifest, lifecycle, userdata);
-int lumi_app_run(app);
+const char *permissions[] = {
+    LUMI_PERMISSION_SYSTEM_SESSION_WRITE,
+};
 
-// UI 视图
-lumi_view_t *lumi_column();
-lumi_view_t *lumi_text("Hello");
-lumi_view_t *lumi_button("Click");
-lumi_view_add_child(parent, child);
-lumi_view_on_click(view, callback, userdata);
+lumi_manifest_t manifest = {
+    .app_id = "com.example.demo",
+    .name = "Demo",
+    .version = "1.0.0",
+    .permissions = permissions,
+    .permission_count = 1,
+};
+```
 
-// 系统服务
-lumi_log(LUMI_LOG_INFO, "tag", "message");
-lumi_storage_set("key", "value");
-lumi_notify_simple("title", "body");
+### 存储与事件
+
+```c
+lumi_storage_set("app.theme", "glass");
+lumi_storage_set_reserved("system.wifi", "on");
+
+lumi_event_t event = {
+    .channel = LUMI_EVENT_CHANNEL_SYSTEM,
+    .type = "system.state.updated",
+    .source_app = "com.example.demo",
+    .payload = "wifi=on",
+};
+
+lumi_event_publish(&event);
+```
+
+### 高层 UI
+
+```c
+lumi_view_t *hero = lumi_tk_hero_banner(
+    "Now Playing",
+    "Lumi Music",
+    "Liquid glass preview",
+    "Active",
+    0x0F6CBdFF,
+    LUMI_GLASS_CHROMATIC
+);
+```
+
+## 测试
+
+当前 `tests/test_sdk.c` 共 21 个单元测试，覆盖：
+
+- 生命周期与权限
+- 视图树与高级样式属性
+- 存储格式、路径切换、旧格式迁移与保留命名空间保护
+- 事件总线
+- 通知、Intent、文件工具、计时器
+
+运行：
+
+```bash
+make test
 ```
 
 ## 相关项目
 
 | 项目 | 说明 |
 |------|------|
-| [LumiOS](https://github.com/ZephyrZeno/LumiOS) | LumiOS 操作系统核心 |
-| [LumiPkg](https://github.com/ZephyrZeno/LumiPkg) | 包管理器 (lmpkg + lmpk-build) |
-| [LumiScript](https://github.com/ZephyrZeno/LumiScript) | LumiScript 声明式开发语言 |
+| [LumiOS](https://github.com/ZephyrZeno/LumiOS) | 操作系统核心 |
+| [LumiPkg](https://github.com/ZephyrZeno/LumiPkg) | 包管理与 `.lmpk` 工具链 |
+| [LumiScript](https://github.com/ZephyrZeno/LumiScript) | LumiScript 编译器与运行时 |
 
 ## License
 

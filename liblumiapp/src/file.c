@@ -8,6 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#endif
 
 lumi_result_t lumi_file_read(const char *path, char **out_data, size_t *out_len) {
     if (!path || !out_data || !out_len) return LUMI_ERR_INVALID;
